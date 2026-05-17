@@ -1,4 +1,5 @@
 TITLE = "Living in the Wild"
+VERSION = "0.1.0"
 
 SCREEN_WIDTH = 1440
 SCREEN_HEIGHT = 960

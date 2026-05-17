@@ -1,58 +1,75 @@
 # Living in the Wild
 
-一个用 Python + pygame-ce 实现的二维像素风荒野求生小游戏基础框架。
+一个用 Python + pygame-ce 实现的二维像素风荒野求生小游戏。你需要在荒岛上收集资源、猎取食物、合成石斧、建造小船，并在多个岛屿之间航行。
 
-## 当前玩法
+## Version
 
-- 玩家独自生存在荒岛上
-- 地图中心有一个玩家的房子，初始出生在房子里
-- 有生命值和饥饿值
-- 岛上会生成树木、花草、石头、动物
-- 可以采集资源
-- 可以攻击动物并获得食物
-- 动物会主动靠近并攻击玩家
-- 吃食物可以恢复饥饿值和生命值
-- 有昼夜时间流逝的概念
-- 待在房子里时，饥饿值不会下降，生命值会缓慢恢复
+当前版本: `v0.1.0`
 
-## 安装依赖
+## Features
 
-```bash
+- 像素风 2D 荒野求生玩法
+- 生命值、饥饿值与昼夜循环
+- 资源采集与 60 秒重生
+- 动物攻击、狩猎与掉落食物
+- 石斧合成与耐久消耗
+- 房屋安全区与缓慢回血
+- 船坞、造船与多岛航海
+- 世界地图登岛切换
+
+## Gameplay Loop
+
+1. 收集木头、石头、纤维、浆果等资源
+2. 用 `3 wood + 2 stone` 合成 stone axe
+3. 狩猎动物，维持饥饿值和生命值
+4. 在主岛收集足够木头建造船只
+5. 从船坞出海，前往其他岛屿探索
+
+## Controls
+
+- `WASD` / 方向键: 移动或驾驶小船
+- `Space`: 交互、采集、攻击、出海、登岛
+- `E`: 吃一个食物
+- `F`: 合成 stone axe
+- `Esc`: 退出游戏
+
+## Quick Start
+
+```powershell
 python -m venv .venv
 .venv\Scripts\activate
 python -m pip install -r requirements.txt
-```
-
-## 启动游戏
-
-```bash
-.venv\Scripts\activate
 python main.py
 ```
 
-## 操作说明
+## Screenshot
 
-- `WASD` / 方向键: 移动
-- `空格`: 采集资源 / 攻击附近动物
-- `E`: 吃一个食物
-- `F`: 消耗 `3` 木头和 `2` 石头合成石斧
-- `ESC`: 退出
+可以在仓库里补充一张游戏截图，例如 `docs/screenshot.png`，然后在这里展示：
 
-## 合成系统
+```md
+![Gameplay](docs/screenshot.png)
+```
 
-- 当前支持一个基础配方: `3 wood + 2 stone -> 1 stone axe`
-- 石斧会提升采集效率，并提高攻击动物时的伤害
-- 石斧累计打败 `20` 只动物后会损坏
-
-## 资源刷新
-
-- 动物被打败后，会在 `60` 秒后重新生成一只
-- 树木、石头、灌木、花朵被采完后，也会在 `60` 秒后重新出现
-
-## 项目结构
+## Project Structure
 
 - `main.py`: 程序入口
-- `game/settings.py`: 配置常量
+- `requirements.txt`: 项目依赖
+- `game/settings.py`: 配置常量与版本号
 - `game/entities.py`: 玩家、动物、资源实体
-- `game/world.py`: 岛屿生成与游戏逻辑
-- `game/game.py`: 主游戏循环与渲染
+- `game/world.py`: 岛屿生成与核心玩法逻辑
+- `game/game.py`: 主循环、输入处理与渲染
+
+## Release Notes
+
+首个公开版本聚焦于基础生存闭环和多岛航海体验，详细变更见 `CHANGELOG.md`。
+
+## Roadmap
+
+- 增加更多可合成道具和建筑
+- 增加 NPC 交易或任务系统
+- 增加更多岛屿地形与独特生物
+- 增加音效、背景音乐和截图资源
+
+## License
+
+许可证暂未添加。发布前建议明确选择一种开源许可证，例如 MIT 或 Apache-2.0。
