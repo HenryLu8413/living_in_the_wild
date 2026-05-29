@@ -39,6 +39,7 @@ class Animal:
     size: int = 12
     health: int = 30
     color: tuple[int, int, int] = (132, 88, 52)
+    reward: dict[str, int] = field(default_factory=lambda: {"meat": 2})
     direction: Vec2 = field(default_factory=lambda: Vec2(random.choice((-1, 1)), random.choice((-1, 1))))
     move_timer: float = 0.0
     attack_timer: float = 0.0
@@ -133,9 +134,12 @@ class Player:
             "stone": 0,
             "fiber": 0,
             "flower": 0,
+            "oil": 0,
             "meat": 0,
+            "cooked_meat": 0,
             "berry": 2,
             "stone_axe": 0,
+            "torch": 0,
         }
     )
 
@@ -194,6 +198,29 @@ class Player:
         self.stone_axe_kills = 0
         return "You crafted a stone axe."
 
+    def craft_torch(self) -> str:
+        if self.inventory.get("torch", 0) > 0:
+            return "You already have a torch."
+
+        if self.inventory.get("oil", 0) < 3 or self.inventory.get("wood", 0) < 2:
+            return "Need 3 oil and 2 wood to craft a torch."
+
+        self.inventory["oil"] -= 3
+        self.inventory["wood"] -= 2
+        self.inventory["torch"] = 1
+        return "You crafted a torch. Roast meat with R."
+
+    def cook_meat(self) -> str:
+        if self.inventory.get("torch", 0) <= 0:
+            return "Need a torch to roast meat."
+
+        if self.inventory.get("meat", 0) <= 0:
+            return "No raw meat to roast."
+
+        self.inventory["meat"] -= 1
+        self.inventory["cooked_meat"] += 1
+        return "You roasted meat."
+
     def register_animal_kill(self) -> str | None:
         if self.inventory.get("stone_axe", 0) <= 0:
             return None
@@ -208,6 +235,12 @@ class Player:
         return f"Stone axe durability: {remaining_kills} kills left."
 
     def eat(self) -> str:
+        if self.inventory.get("cooked_meat", 0) > 0:
+            self.inventory["cooked_meat"] -= 1
+            self.hunger = min(settings.MAX_HUNGER, self.hunger + 45)
+            self.health = settings.MAX_HEALTH
+            return "You ate cooked meat and fully recovered."
+
         if self.inventory.get("meat", 0) > 0:
             self.inventory["meat"] -= 1
             self.hunger = min(settings.MAX_HUNGER, self.hunger + 30)

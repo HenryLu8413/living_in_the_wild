@@ -8,8 +8,26 @@ from game.world import World
 
 
 class SurvivalGame:
+    ACTION_SCANCODES = {
+        "eat": 8,
+        "craft": 9,
+        "cook": 21,
+    }
+    MOVEMENT_KEYS = {
+        pygame.K_w: (0, -1),
+        pygame.K_UP: (0, -1),
+        pygame.K_s: (0, 1),
+        pygame.K_DOWN: (0, 1),
+        pygame.K_a: (-1, 0),
+        pygame.K_LEFT: (-1, 0),
+        pygame.K_d: (1, 0),
+        pygame.K_RIGHT: (1, 0),
+    }
+
     def __init__(self) -> None:
         pygame.init()
+        if hasattr(pygame.key, "stop_text_input"):
+            pygame.key.stop_text_input()
         pygame.display.set_caption(settings.TITLE)
         self.window_size = self._compute_window_size()
         self.screen = pygame.display.set_mode(self.window_size)
@@ -19,6 +37,8 @@ class SurvivalGame:
         self.big_font = pygame.font.SysFont("consolas", 16, bold=True)
         self.world = World()
         self.running = True
+        self.held_movement: dict[int, bool] = {key: False for key in self.MOVEMENT_KEYS}
+        self.held_actions = {name: False for name in self.ACTION_SCANCODES}
 
     def _compute_window_size(self) -> tuple[int, int]:
         display_info = pygame.display.Info()
@@ -40,25 +60,50 @@ class SurvivalGame:
         for event in pygame.event.get():
             if event.type == pygame.QUIT:
                 self.running = False
+            elif event.type == pygame.WINDOWFOCUSLOST:
+                self._clear_movement()
             elif event.type == pygame.KEYDOWN:
-                typed_key = event.unicode.casefold() if event.unicode else ""
                 if event.key == pygame.K_ESCAPE:
                     self.running = False
                 elif event.key == pygame.K_SPACE:
                     self.world.interact()
-                elif event.key == pygame.K_e or typed_key == "e":
-                    self.world.eat_food()
-                elif event.key == pygame.K_f or typed_key == "f":
-                    self.world.craft_stone_axe()
+                elif event.key in self.MOVEMENT_KEYS:
+                    self.held_movement[event.key] = True
+            elif event.type == pygame.KEYUP and event.key in self.MOVEMENT_KEYS:
+                self.held_movement[event.key] = False
 
     def _update(self, dt: float) -> None:
-        keys = pygame.key.get_pressed()
-        direction = Vec2(
-            int(keys[pygame.K_d] or keys[pygame.K_RIGHT]) - int(keys[pygame.K_a] or keys[pygame.K_LEFT]),
-            int(keys[pygame.K_s] or keys[pygame.K_DOWN]) - int(keys[pygame.K_w] or keys[pygame.K_UP]),
-        )
+        self._update_action_inputs()
+        direction = Vec2()
+        for key, vector in self.MOVEMENT_KEYS.items():
+            if self.held_movement[key]:
+                direction.x += vector[0]
+                direction.y += vector[1]
         self.world.move_player(direction, dt)
         self.world.update(dt)
+
+    def _update_action_inputs(self) -> None:
+        keys = pygame.key.get_pressed()
+        action_states = {
+            "eat": bool(keys[pygame.K_e]),
+            "craft": bool(keys[pygame.K_f]),
+            "cook": bool(keys[pygame.K_r]),
+        }
+
+        if action_states["eat"] and not self.held_actions["eat"]:
+            self.world.eat_food()
+        if action_states["craft"] and not self.held_actions["craft"]:
+            self.world.craft_stone_axe()
+        if action_states["cook"] and not self.held_actions["cook"]:
+            self.world.cook_food()
+
+        self.held_actions.update(action_states)
+
+    def _clear_movement(self) -> None:
+        for key in self.held_movement:
+            self.held_movement[key] = False
+        for action in self.held_actions:
+            self.held_actions[action] = False
 
     def _render(self) -> None:
         self.canvas.fill(settings.BACKGROUND_WATER)
@@ -139,7 +184,7 @@ class SurvivalGame:
 
     def _draw_animals(self) -> None:
         for animal in self.world.animals:
-            pygame.draw.rect(self.canvas, (132, 88, 52), animal.rect)
+            pygame.draw.rect(self.canvas, animal.color, animal.rect)
             eye = pygame.Rect(animal.rect.x + 2, animal.rect.y + 3, 2, 2)
             pygame.draw.rect(self.canvas, settings.BLACK, eye)
 
@@ -157,9 +202,12 @@ class SurvivalGame:
                 f"stone:{inventory['stone']}",
                 f"fiber:{inventory['fiber']}",
                 f"flower:{inventory['flower']}",
+                f"oil:{inventory['oil']}",
                 f"berry:{inventory['berry']}",
                 f"meat:{inventory['meat']}",
+                f"cooked:{inventory['cooked_meat']}",
                 f"axe:{inventory['stone_axe']}",
+                f"torch:{inventory['torch']}",
             ]
         )
         inventory_surface = self.font.render(inventory_text, True, settings.WHITE)
@@ -168,7 +216,7 @@ class SurvivalGame:
         if self.world.scene == "world_map":
             controls_text = self.font.render("Arrows/WASD sail  SPACE land at dock", True, settings.WHITE)
         else:
-            controls_text = self.font.render("SPACE interact  F craft axe(3 wood 2 stone)", True, settings.WHITE)
+            controls_text = self.font.render("SPACE interact  F craft  R roast  E eat", True, settings.WHITE)
         self.canvas.blit(controls_text, (8, 118))
 
         if inventory["stone_axe"] > 0:

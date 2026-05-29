@@ -52,26 +52,20 @@ class World:
         island_defs = [
             {
                 "name": "Home Island",
-                "resource_counts": {"tree": 48, "stone": 32, "bush": 40, "flower": 56},
-                "animal_type": "boar",
-                "animal_color": (132, 88, 52),
-                "animal_count": 24,
+                "resource_counts": {"tree": 52, "stone": 36},
+                "animals": [{"species": "boar", "count": 24}],
                 "npcs": [],
             },
             {
                 "name": "Pine Island",
-                "resource_counts": {"tree": 60, "stone": 26, "bush": 28, "flower": 22},
-                "animal_type": "wolf",
-                "animal_color": (96, 104, 116),
-                "animal_count": 20,
+                "resource_counts": {"tree": 60, "bush": 36, "flower": 18},
+                "animals": [{"species": "wolf", "count": 16}, {"species": "oil_beetle", "count": 14}],
                 "npcs": ["Eli"],
             },
             {
                 "name": "Red Reef Island",
-                "resource_counts": {"tree": 30, "stone": 42, "bush": 36, "flower": 18},
-                "animal_type": "crab",
-                "animal_color": (170, 74, 52),
-                "animal_count": 22,
+                "resource_counts": {"stone": 42, "bush": 28, "flower": 36},
+                "animals": [{"species": "crab", "count": 16}, {"species": "oil_beetle", "count": 14}],
                 "npcs": ["Mira"],
             },
         ]
@@ -111,14 +105,17 @@ class World:
             for _ in range(count):
                 island.resources.append(self._make_resource(island, kind))
 
-        for _ in range(island_def["animal_count"]):
-            island.animals.append(
-                Animal(
-                    pos=self._random_position(island, 12),
-                    species=island_def["animal_type"],
-                    color=island_def["animal_color"],
+        for animal_def in island_def["animals"]:
+            data = self._animal_data(animal_def["species"])
+            for _ in range(animal_def["count"]):
+                island.animals.append(
+                    Animal(
+                        pos=self._random_position(island, 12),
+                        species=animal_def["species"],
+                        color=data["color"],
+                        reward=data["reward"],
+                    )
                 )
-            )
 
         for npc_name in island_def["npcs"]:
             island.npcs.append(HumanNPC(name=npc_name, pos=self._random_position(island, 12)))
@@ -202,20 +199,29 @@ class World:
             for time_left, species in island.pending_animal_respawns:
                 time_left -= dt
                 if time_left <= 0:
-                    color = self._animal_color_for_species(species)
-                    island.animals.append(Animal(self._random_position(island, 12), species=species, color=color))
+                    animal_data = self._animal_data(species)
+                    island.animals.append(
+                        Animal(
+                            self._random_position(island, 12),
+                            species=species,
+                            color=animal_data["color"],
+                            reward=animal_data["reward"],
+                        )
+                    )
                 else:
                     next_animal_respawns.append((time_left, species))
             island.pending_animal_respawns = next_animal_respawns
 
         self._sync_current_island_refs()
 
-    def _animal_color_for_species(self, species: str) -> tuple[int, int, int]:
+    def _animal_data(self, species: str) -> dict[str, tuple[int, int, int] | dict[str, int]]:
         if species == "wolf":
-            return (96, 104, 116)
+            return {"color": (96, 104, 116), "reward": {"meat": 2}}
         if species == "crab":
-            return (170, 74, 52)
-        return (132, 88, 52)
+            return {"color": (170, 74, 52), "reward": {"meat": 2}}
+        if species == "oil_beetle":
+            return {"color": (208, 188, 54), "reward": {"oil": 1}}
+        return {"color": (132, 88, 52), "reward": {"meat": 2}}
 
     def _update_time(self, dt: float) -> None:
         hours_per_second = 24 / settings.DAY_LENGTH_SECONDS
@@ -296,9 +302,10 @@ class World:
             if target_animal.health <= 0:
                 self.current_island.animals.remove(target_animal)
                 self.current_island.pending_animal_respawns.append((settings.RESPAWN_DELAY_SECONDS, target_animal.species))
-                self.player.add_items({"meat": 2})
+                self.player.add_items(target_animal.reward)
                 axe_message = self.player.register_animal_kill()
-                message = "You hunted an animal and got meat."
+                reward_text = ", ".join(f"{count} {name}" for name, count in target_animal.reward.items())
+                message = f"You hunted an animal and got {reward_text}."
                 if axe_message:
                     message = f"{message} {axe_message}"
                 self.set_message(message)
@@ -335,7 +342,33 @@ class World:
     def craft_stone_axe(self) -> None:
         if self.game_over:
             return
-        self.set_message(self.player.craft_stone_axe())
+        has_axe = self.player.inventory.get("stone_axe", 0) > 0
+        has_torch = self.player.inventory.get("torch", 0) > 0
+        can_craft_axe = self.player.inventory.get("wood", 0) >= 3 and self.player.inventory.get("stone", 0) >= 2
+        can_craft_torch = self.player.inventory.get("oil", 0) >= 3 and self.player.inventory.get("wood", 0) >= 2
+
+        if not has_axe and can_craft_axe:
+            self.set_message(self.player.craft_stone_axe())
+            return
+
+        if not has_torch and can_craft_torch:
+            self.set_message(self.player.craft_torch())
+            return
+
+        if not has_axe:
+            self.set_message("Need 3 wood and 2 stone to craft a stone axe.")
+            return
+
+        if not has_torch:
+            self.set_message("Need 3 oil and 2 wood to craft a torch.")
+            return
+
+        self.set_message("You already have a stone axe and torch.")
+
+    def cook_food(self) -> None:
+        if self.game_over:
+            return
+        self.set_message(self.player.cook_meat())
 
     def player_in_house(self) -> bool:
         if self.scene != "island":
